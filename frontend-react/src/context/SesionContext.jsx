@@ -1,66 +1,79 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import {
-    buscarUsuarioPorCorreo, cerrarSesionApi, iniciarSesionApi, suscribirExpiracion, usandoApi
-} from '../data/db';
+import { createContext, useContext, useState } from 'react';
 
 export const CLAVE_SESION = 'chstore_sesion';
-const PERFILES_PANEL = ['Administrador', 'Vendedor'];
+export const CLAVE_TOKEN = 'chstore_token'; // Nueva clave para guardar tu Token JWT
+
+// Aseguramos que reconozca el rol "ADMIN" que configuraste en tu backend Java
+const PERFILES_PANEL = ['ADMIN', 'Administrador', 'Vendedor'];
 
 const SesionContext = createContext(null);
 
 function leerSesion() {
     try {
         const sesion = JSON.parse(localStorage.getItem(CLAVE_SESION));
-        return sesion && sesion.correo && sesion.tipoUsuario ? sesion : null;
+        const token = localStorage.getItem(CLAVE_TOKEN);
+        // Si hay sesión y token guardado, mantenemos la sesión abierta
+        return sesion && token ? sesion : null;
     } catch {
         return null;
     }
 }
 
 export function puedeEntrarAlPanel(sesion) {
-    return Boolean(sesion) && PERFILES_PANEL.includes(sesion.tipoUsuario);
+    // Verificamos si el usuario tiene rol autorizado
+    return Boolean(sesion) && PERFILES_PANEL.includes(sesion.rol);
 }
 
 export function SesionProvider({ children }) {
     const [sesion, setSesion] = useState(leerSesion);
 
-    // Si el servidor da por vencida la sesión, se cierra también en pantalla
-    useEffect(() => suscribirExpiracion(() => {
-        localStorage.removeItem(CLAVE_SESION);
-        setSesion(null);
-    }), []);
-
-    const abrir = usuario => {
-        const nueva = {
-            run: usuario.run,
-            nombre: usuario.nombre,
-            apellidos: usuario.apellidos,
-            correo: usuario.correo,
-            tipoUsuario: usuario.tipoUsuario
-        };
-        localStorage.setItem(CLAVE_SESION, JSON.stringify(nueva));
-        setSesion(nueva);
-        return { exito: true, sesion: nueva };
-    };
-
     /**
-     * Con el backend valida correo y contraseña en el servidor (devuelve una promesa).
-     * Sin backend la sesión es simulada: se identifica al usuario por su correo.
+     * Se conecta a tu backend Spring Boot (puerto 8081)
      */
-    const iniciarSesion = (correo, password) => {
-        if (usandoApi()) {
-            return iniciarSesionApi(correo, password).then(
-                resultado => (resultado.exito ? abrir(resultado.usuario) : resultado)
-            );
+    const iniciarSesion = async (correo, password) => {
+        try {
+            const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8081/api';
+            
+            // Hacemos el POST al endpoint de login que creaste en Spring Boot
+            const response = await fetch(`${apiUrl}/usuarios/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // El frontend envía "password" pero tu Java espera "contrasena"
+                body: JSON.stringify({ correo: correo, contrasena: password }) 
+            });
+
+            if (response.ok) {
+                // Tu backend devuelve el token JWT directamente como texto
+                const token = await response.text();
+
+                // Decodificamos el JWT para extraer el correo y el rol
+                const payloadCodificado = token.split('.')[1];
+                const payload = JSON.parse(atob(payloadCodificado));
+                
+                const nuevaSesion = {
+                    correo: payload.sub,
+                    rol: payload.rol // Aquí lee el rol (ej: "ADMIN")
+                };
+
+                // Guardamos el token y los datos en el navegador (Persistencia)
+                localStorage.setItem(CLAVE_TOKEN, token);
+                localStorage.setItem(CLAVE_SESION, JSON.stringify(nuevaSesion));
+                
+                setSesion(nuevaSesion);
+                return { exito: true, sesion: nuevaSesion };
+            } else {
+                return { exito: false, mensaje: 'Correo o contraseña incorrectos' };
+            }
+        } catch (error) {
+            console.error("Error en login:", error);
+            return { exito: false, mensaje: 'Error al conectar con el servidor de Spring Boot' };
         }
-        const usuario = buscarUsuarioPorCorreo(correo);
-        if (!usuario) return { exito: false, mensaje: 'No existe una cuenta con ese correo.' };
-        return abrir(usuario);
     };
 
     const cerrarSesion = () => {
-        if (usandoApi()) cerrarSesionApi();
+        // Al cerrar sesión, limpiamos el token de seguridad
         localStorage.removeItem(CLAVE_SESION);
+        localStorage.removeItem(CLAVE_TOKEN);
         setSesion(null);
     };
 
