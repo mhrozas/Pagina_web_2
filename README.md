@@ -13,9 +13,18 @@ panel de administración.
 | Integrante | Responsabilidad |
 |---|---|
 | Javiera Rojas | Catálogo y carrito en JavaScript, validaciones, módulo administrador, documentación ERS |
-| M. Rozas | Diseño visual, estructura HTML, hoja de estilos, portada con video, logo, carrito con cupones y código de envío |
+| Mhyjal Rozas | Diseño visual, estructura HTML, hoja de estilos, portada con video, logo, carrito con cupones y código de envío |
 
 ---
+
+> **Entrega 3 (rama `entrega-3-backend`):** el frontend React se conecta a un backend propio
+> (Node + Express) con base de datos SQLite. Todo se levanta con un solo comando; ver
+> [`backend/README.md`](backend/README.md).
+>
+> **Entrega 2:** la versión en React con Bootstrap, el panel ampliado y las pruebas con
+> Jasmine y Karma están en [`frontend-react/`](frontend-react/README.md) (rama
+> `entrega-2-react`). Los documentos actualizados son `docs/ERS-v2.md` y
+> `docs/cobertura-testing.md`. La versión 1, en HTML y JavaScript puro, se conserva en [`legacy/`](legacy/); lo que sigue la describe y sus rutas son relativas a esa carpeta.
 
 ## Cómo ejecutar el proyecto
 
@@ -23,7 +32,8 @@ El sitio es estático, pero el detalle de producto lee parámetros de la URL, po
 conviene servirlo desde un servidor local en lugar de abrir los archivos directamente.
 
 ```bash
-# Desde la raíz del proyecto
+# Desde la carpeta legacy/
+cd legacy
 python3 -m http.server 8000
 ```
 
